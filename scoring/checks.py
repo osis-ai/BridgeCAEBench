@@ -94,9 +94,21 @@ def _units(start: dict[str, Any], candidate: dict[str, Any], exclude: set[str]):
                 yield f"{k}.{sub}", a.get(sub, _MISSING), b.get(sub, _MISSING)
 
 
+def _by_position(facts: dict[str, Any]) -> dict[str, Any]:
+    """Stage names are labels: drop them and key stage durations by their order, not by name."""
+    out = {k: v for k, v in facts.items() if k != "stage_names"}
+    if isinstance(facts.get("stage_durations"), dict):
+        out["stage_durations"] = {f"#{i}": v for i, v in enumerate(facts["stage_durations"].values(), start=1)}
+    return out
+
+
 def preserve(start: dict[str, Any], candidate: dict[str, Any], exclude: set[str]) -> dict[str, Any]:
     """Share of start facts that are unchanged, leaving out ``exclude`` (the fields the request may change:
-    ``a`` leaves out a whole fact, ``a.b`` one key of a dict fact)."""
+    ``a`` leaves out a whole fact, ``a.b`` one key of a dict fact). Stages are compared by position."""
+    order = {f"stage_durations.{name}": f"stage_durations.#{i}"
+             for i, name in enumerate(start.get("stage_durations") or {}, start=1)}
+    exclude = {order.get(e, e) for e in exclude}
+    start, candidate = _by_position(start), _by_position(candidate)
     units = list(_units(start, candidate, exclude))
     changed = [name for name, a, b in units if not _same(a, b)]
     return {"score": 1 - len(changed) / len(units) if units else 1.0, "compared": len(units), "changed": changed}

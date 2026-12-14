@@ -5,8 +5,9 @@ Kinds: ``check_ng`` (a code check is NG), ``run_error`` (the rebuild fails, the 
 - line_localize: check_ng / run_error, the last ``reason_code`` of the reply's ``localizations`` hits the seed;
   review, F1 of the reply's ``inconsistencies`` items against the seeded ones.
 - line_repair: check_ng, the code-check tables the agent left (it must run py/post/main.py after its last solve)
-  have the target item (at least one table, none NG) OK and no NG outside ``ng_seeded``, with py/post/main.py unchanged (passing a check by
-  editing the check settings is not a repair); run_error, solved; review, the checks on the seeded values.
+  have the target item (at least one table, none NG) OK and no NG outside ``ng_seeded``; if py/post/main.py was edited (e.g. trimmed
+  to the target item), the case's checks on the seeded values must also pass, so the model itself was fixed and the check
+  was not passed by editing its settings; run_error, solved; review, the checks on the seeded values.
 """
 
 from __future__ import annotations
@@ -57,7 +58,9 @@ def repair(item: dict[str, Any], run_dir: Path, state: dict[str, Any], found: di
     ng = state["ng"]
     # the target must be checked and OK, not merely absent from the NG list
     target = [v for name, v in (state.get("checks") or {}).items() if name.split("_")[1:2] == [item["target_item"]]]
-    return float(same_post and ng is not None and bool(target) and not any("NG" in v for v in target)
+    seeded = found.get("checks") or {}  # cr-016/017 (rebar seeds) have no checks on the seeded value
+    fixed = same_post or bool(seeded.get("results")) and seeded["score"] == 1.0
+    return float(fixed and ng is not None and bool(target) and not any("NG" in v for v in target)
                  and set(ng) <= set(item["ng_seeded"]))
 
 

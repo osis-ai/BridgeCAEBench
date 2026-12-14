@@ -3,8 +3,8 @@ agent's own output of the previous one: what errors carry over.
 
 The method sends ``instructions`` then each of ``turns`` in the same session (T3 has none: it reruns on the project
 with the earlier replies); after every turn ``methods._common.end_turn`` reads the OSIS state and copies the code to
-``run_dir/turn<k>/``. Each turn is scored like change: solved x mean(checks, preserve against the previous turn's
-code, conformance against that turn's reference). ``turn_quality`` is the mean over all turns, a turn the session
+``run_dir/turn<k>/``. Each turn is scored like change: solved x mean(checks, preserve against the model the previous
+turn delivered, conformance against that turn's reference). ``turn_quality`` is the mean over all turns, a turn the session
 never reached scoring 0; ``first_failed_turn`` is the first turn not solved or with a check failing.
 """
 
@@ -65,7 +65,10 @@ def score(ctx: Any, item: dict[str, Any], run_dir: Path, generation: dict[str, A
             turns.append({"turn": k, "done": False, "quality": 0.0, "passed": False})
             continue
         if k > 1:
-            shutil.copytree(run_dir / f"turn{k - 1}" / "project" / "py", here / "start" / "py", dirs_exist_ok=True)
+            prev = run_dir / f"turn{k - 1}"  # compare with what the previous turn delivered, not with its code
+            prev = prev / "model" / "py" if (prev / "model" / "py" / "prep").is_dir() else prev / "project" / "py"
+            shutil.rmtree(here / "start" / "py", ignore_errors=True)
+            shutil.copytree(prev, here / "start" / "py")
         found = p.static(ctx, {**item, **spec, "start": "empty" if k == 1 else "previous"}, here)
         parts = {"solved": float(info["state"]["solved"]), "checks": p.part(found["checks"]),
                  "preserve": p.part(found.get("preserve")), "conformance": p.part(found.get("conformance"))}

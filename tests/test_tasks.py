@@ -162,6 +162,13 @@ def test_preserve_compares_line_loads_per_case():
     assert preserve(start, added, exclude)["changed"] == ["line_loads.新增工况"]
 
 
+def test_preserve_compares_stages_by_position_not_name():
+    start = {"stage_durations": {"CS1_预制": 30, "CS2_徐变十年": 3650}, "stage_names": ["CS1_预制", "CS2_徐变十年"]}
+    renamed = {"stage_durations": {"CS1_预制": 30, "CS2_徐变二十年": 7300}, "stage_names": ["CS1_预制", "CS2_徐变二十年"]}
+    assert preserve(start, renamed, {"stage_durations.CS2_徐变十年"})["score"] == 1.0
+    assert preserve(start, renamed, set())["changed"] == ["stage_durations.#2"]
+
+
 def test_analyze_answer_by_tolerance_and_element():
     item = {"truth": {"value": 100.0, "element": [43, 44], "ok": "是"}, "tolerance": {"value": 0.02}}
     assert analyze.answer_score(item, {"value": 101.5, "element": 44, "ok": "是"}) == 1.0
